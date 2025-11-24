@@ -1,0 +1,91 @@
+/* Custom Styles for better look */
+body { 
+    font-family: 'Segoe UI', sans-serif; 
+    background-color: #f8fafc; 
+}
+
+/* WhatsApp Floating Button Style */
+.whatsapp-float {
+    position: fixed; 
+    bottom: 20px; 
+    right: 20px;
+    background-color: #25D366; 
+    color: white;
+    border-radius: 50%; 
+    width: 60px; 
+    height: 60px;
+    display: flex; 
+    align-items: center; 
+    justify-content: center;
+    font-size: 30px; 
+    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+    z-index: 100; 
+    cursor: pointer; 
+    transition: transform 0.3s;
+}
+
+.whatsapp-float:hover { 
+    transform: scale(1.1); 
+}
+
+/* Product Card Hover Effect */
+.product-card { 
+    transition: all 0.3s ease; 
+    border: 1px solid #e2e8f0; 
+}
+
+.product-card:hover { 
+    transform: translateY(-5px); 
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); 
+}
+
+/* Loading Spinner Animation */
+#loading {
+    position: fixed; 
+    inset: 0; 
+    background: white; 
+    z-index: 999;
+    display: flex; 
+    justify-content: center; 
+    align-items: center; 
+    flex-direction: column;
+}
+
+.spinner {
+    border: 4px solid #f3f3f3; 
+    border-top: 4px solid #16a34a;
+    border-radius: 50%; 
+    width: 40px; 
+    height: 40px; 
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin { 
+    0% { transform: rotate(0deg); } 
+    100% { transform: rotate(360deg); } 
+}
+
+/* Cart Badge Style */
+.cart-badge {
+    position: absolute; 
+    top: -5px; 
+    right: -5px;
+    background-color: #ef4444; 
+    color: white; 
+    font-size: 11px;
+    border-radius: 50%; 
+    width: 18px; 
+    height: 18px;
+    display: flex; 
+    align-items: center; 
+    justify-content: center;
+}
+
+/* Hide Scrollbar for category list */
+.scrollbar-hide::-webkit-scrollbar {
+    display: none;
+}
+.scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}

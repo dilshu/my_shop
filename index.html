@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Shop</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f8fafc; }
+        
+        /* Floating WhatsApp Button */
+        .whatsapp-float {
+            position: fixed; bottom: 20px; right: 20px;
+            background-color: #25D366; color: white;
+            border-radius: 50%; width: 60px; height: 60px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 30px; box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            z-index: 100; cursor: pointer; transition: transform 0.3s;
+        }
+        .whatsapp-float:hover { transform: scale(1.1); }
+        
+        .product-card { transition: all 0.3s ease; border: 1px solid #e2e8f0; }
+        .product-card:hover { transform: translateY(-5px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+        
+        /* Loading Spinner */
+        #loading {
+            position: fixed; inset: 0; background: white; z-index: 999;
+            display: flex; justify-content: center; align-items: center; flex-direction: column;
+        }
+        .spinner {
+            border: 4px solid #f3f3f3; border-top: 4px solid #16a34a;
+            border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        .cart-badge {
+            position: absolute; top: -5px; right: -5px;
+            background-color: #ef4444; color: white; font-size: 11px;
+            border-radius: 50%; width: 18px; height: 18px;
+            display: flex; align-items: center; justify-content: center;
+        }
+        
+        /* Color Selection Buttons */
+        .color-btn {
+            border: 2px solid transparent;
+            transition: all 0.2s;
+        }
+        .color-btn.selected {
+            border-color: #16a34a; /* Green border for selected */
+            transform: scale(1.1);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Loading Screen -->
+    <div id="loading">
+        <div class="spinner mb-2"></div>
+        <p class="text-gray-500 text-sm">Loading products...</p>
+    </div>
+
+    <!-- HEADER -->
+    <header class="bg-white shadow-sm sticky top-0 z-50">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="text-2xl font-bold text-green-700 tracking-tight">MDC Shop</div>
+            
+            <div class="hidden md:block flex-1 mx-8">
+                <div class="relative">
+                    <input type="text" id="searchInput" placeholder="Search for items..." class="w-full bg-gray-100 border-none rounded-full py-2 px-5 focus:ring-2 focus:ring-green-500 outline-none">
+                    <i class="fas fa-search absolute right-4 top-3 text-gray-400"></i>
+                </div>
+            </div>
+
+            <div class="relative cursor-pointer p-2" onclick="toggleCart()">
+                <i class="fas fa-shopping-bag text-2xl text-gray-700"></i>
+                <div id="cartCount" class="cart-badge hidden">0</div>
+            </div>
+        </div>
+        <div class="md:hidden px-4 pb-3">
+            <input type="text" id="mobileSearchInput" placeholder="Search..." class="w-full bg-gray-100 border rounded-lg py-2 px-4 text-sm outline-none">
+        </div>
+    </header>
+
+    <!-- CATEGORY TABS -->
+    <nav class="bg-white border-b">
+        <div class="container mx-auto px-4 py-3 overflow-x-auto whitespace-nowrap scrollbar-hide" id="categoryContainer"></div>
+    </nav>
+
+    <!-- MAIN PRODUCT GRID -->
+    <main class="container mx-auto px-4 py-6 min-h-screen">
+        <div id="featuredSection" class="mb-8 hidden">
+            <h2 class="text-lg font-bold mb-4 text-gray-800 flex items-center gap-2">
+                <i class="fas fa-fire text-orange-500"></i> Best Sellers
+            </h2>
+            <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4" id="featuredGrid"></div>
+        </div>
+
+        <h2 class="text-lg font-bold mb-4 text-gray-800" id="mainTitle">All Products</h2>
+        <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4" id="productGrid"></div>
+    </main>
+
+    <!-- PRODUCT DETAIL MODAL -->
+    <div id="productModal" class="fixed inset-0 bg-black/60 hidden z-[60] flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto relative shadow-2xl">
+            <button onclick="closeModal()" class="absolute top-4 right-4 bg-gray-100 w-8 h-8 rounded-full hover:bg-gray-200 text-gray-600">&times;</button>
+            
+            <div class="p-6 grid md:grid-cols-2 gap-8">
+                <div>
+                    <!-- Main Image updates when color changes -->
+                    <img id="modalImg" src="" class="w-full aspect-square object-cover rounded-xl bg-gray-50 mb-4 transition-opacity duration-300">
+                    <div class="flex gap-2 overflow-x-auto" id="modalThumbnails"></div>
+                </div>
+                <div class="flex flex-col">
+                    <div id="modalBrand" class="text-sm text-green-600 font-semibold mb-1"></div>
+                    <h2 id="modalTitle" class="text-2xl font-bold text-gray-800 mb-2 leading-tight"></h2>
+                    
+                    <div class="flex items-end gap-3 mb-4">
+                        <span id="modalPrice" class="text-3xl font-bold text-gray-900"></span>
+                        <span id="modalOldPrice" class="text-lg text-gray-400 line-through mb-1"></span>
+                        <span id="modalDiscount" class="text-sm font-bold text-red-500 bg-red-50 px-2 py-1 rounded mb-1 hidden"></span>
+                    </div>
+
+                    <!-- Variants / Color Selection Section -->
+                    <div id="variantSection" class="mb-4 hidden">
+                        <p class="text-sm font-bold text-gray-700 mb-2">Select Color:</p>
+                        <div class="flex flex-wrap gap-2" id="variantContainer">
+                            <!-- Color buttons will appear here -->
+                        </div>
+                        <p id="selectedColorName" class="text-xs text-gray-500 mt-1 font-medium"></p>
+                    </div>
+
+                    <div class="bg-gray-50 p-3 rounded-lg text-sm text-gray-600 mb-6 leading-relaxed" id="modalDesc"></div>
+                    
+                    <div class="mt-auto">
+                        <button id="modalAddToCart" class="w-full bg-green-600 hover:bg-green-700 text-white py-3.5 rounded-xl font-bold transition shadow-lg shadow-green-200">
+                            Add to Cart
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CART SIDEBAR -->
+    <div id="cartModal" class="fixed inset-0 bg-black/50 hidden z-[70] flex justify-end transition-opacity">
+        <div class="bg-white w-full max-w-sm h-full flex flex-col shadow-2xl">
+            <div class="p-4 border-b flex justify-between items-center bg-gray-50">
+                <h2 class="text-lg font-bold">Shopping Bag</h2>
+                <button onclick="toggleCart()" class="text-gray-500 hover:text-red-500 p-2"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="flex-1 overflow-y-auto p-4 space-y-4" id="cartItemsContainer"></div>
+            <div class="p-4 border-t bg-gray-50">
+                <div class="flex justify-between text-lg font-bold mb-4"><span>Total</span><span id="cartTotal">0.00</span></div>
+                <button onclick="checkoutWhatsApp()" class="w-full bg-[#25D366] text-white py-3.5 rounded-xl font-bold flex justify-center items-center gap-2 hover:bg-[#20bd5a] transition">
+                    <i class="fab fa-whatsapp text-xl"></i> Order on WhatsApp
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- CONFIGURATION ---
+        const CONFIG = {
+            whatsappNumber: "971551618462",
+            dataFile: "products.tsv", 
+            currency: "AED"
+        };
+
+        let allProducts = []; // This will now hold UNIQUE products
+        let cart = JSON.parse(localStorage.getItem('myCart')) || [];
+        let currentCategory = 'All';
+        let currentSelectedVariant = null; // To track selected color in modal
+
+        // --- DATA LOADING & GROUPING LOGIC ---
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            ['searchInput', 'mobileSearchInput'].forEach(id => {
+                document.getElementById(id).addEventListener('input', applyFilters);
+            });
+        });
+
+        async function loadData() {
+            try {
+                const response = await fetch(CONFIG.dataFile);
+                if (!response.ok) throw new Error("Could not find products.tsv");
+                const text = await response.text();
+                
+                // Parse and Group Data
+                allProducts = parseAndGroupTSV(text);
+                
+                if(allProducts.length === 0) throw new Error("No products found");
+                initApp();
+                document.getElementById('loading').style.display = 'none';
+            } catch (error) {
+                console.error(error);
+                document.getElementById('loading').innerHTML = `<div class="text-center p-4 text-red-500 font-bold">${error.message}</div>`;
+            }
+        }
+
+        // പുതിയ ഗ്രൂപ്പിംഗ് ലോജിക് (Grouping Logic)
+        function parseAndGroupTSV(tsvText) {
+            const lines = tsvText.trim().split('\n');
+            const headers = lines[0].split('\t').map(h => h.trim());
+            
+            const productsMap = {}; // ഇവിടെ നമ്മൾ ഉൽപ്പന്നങ്ങളെ പേര് വെച്ച് ഗ്രൂപ്പ് ചെയ്യും
+
+            for (let i = 1; i < lines.length; i++) {
+                const currentLine = lines[i].split('\t');
+                if (currentLine.length < 2) continue;
+
+                let obj = {};
+                headers.forEach((header, index) => {
+                    let value = currentLine[index] ? currentLine[index].trim() : "";
+                    if (header === "Price" || header === "Discounted Price" || header === "Stock") {
+                        value = parseFloat(value.replace(/[^0-9.]/g, '')) || 0;
+                    }
+                    obj[header] = value;
+                });
+
+                if (obj.Name) {
+                    const productName = obj.Name;
+                    
+                    // കളർ വേരിയന്റ് വിവരങ്ങൾ
+                    const variantInfo = {
+                        color: obj.Color || 'Default',
+                        image: obj.Thumbnail,
+                        stock: obj.Stock
+                    };
+
+                    if (!productsMap[productName]) {
+                        // പുതിയ ഉൽപ്പന്നമാണെങ്കിൽ ലിസ്റ്റിൽ ചേർക്കുക
+                        productsMap[productName] = {
+                            ...obj,
+                            id: i, // Unique ID based on row
+                            variants: [variantInfo], // വേരിയന്റുകൾ ലിസ്റ്റ് തുടങ്ങുന്നു
+                            variantCount: 1
+                        };
+                    } else {
+                        // നേരത്തെ ഉള്ള ഉൽപ്പന്നമാണെങ്കിൽ, പുതിയ കളർ അതിലേക്ക് ചേർക്കുക
+                        productsMap[productName].variants.push(variantInfo);
+                        productsMap[productName].variantCount++;
+                    }
+                }
+            }
+            // ഒബ്ജക്റ്റിനെ തിരിച്ച് അറേ (Array) ആക്കുന്നു
+            return Object.values(productsMap);
+        }
+
+        // --- RENDERING UI ---
+
+        function initApp() {
+            renderCategories();
+            renderProducts(allProducts);
+            renderFeatured();
+            updateCartCount();
+        }
+
+        function renderCategories() {
+            const categories = ['All', ...new Set(allProducts.map(p => p.Category).filter(Boolean))];
+            document.getElementById('categoryContainer').innerHTML = categories.map(cat => `
+                <button onclick="filterCategory('${cat}')" 
+                    class="px-5 py-2 rounded-full mr-2 text-sm font-semibold transition whitespace-nowrap cat-btn
+                    ${cat === 'All' ? 'bg-green-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}">
+                    ${cat}
+                </button>`).join('');
+        }
+
+        function renderProducts(products) {
+            const container = document.getElementById('productGrid');
+            if(products.length === 0) {
+                container.innerHTML = `<div class="col-span-full text-center text-gray-400">No products found</div>`;
+                return;
+            }
+
+            container.innerHTML = products.map(product => {
+                const price = product.Price || 0;
+                const discPrice = product['Discounted Price'] || price;
+                const discount = price > discPrice ? Math.round(((price - discPrice) / price) * 100) : 0;
+                
+                // സ്റ്റോക്ക് പരിശോധന (എല്ലാ വേരിയന്റും കൂട്ടി)
+                const totalStock = product.variants.reduce((sum, v) => sum + v.stock, 0);
+                const isOutOfStock = totalStock <= 0;
+
+                return `
+                <div class="bg-white rounded-xl overflow-hidden product-card relative group cursor-pointer h-full flex flex-col" onclick="openProductModal(${product.id})">
+                    <div class="absolute top-2 left-2 z-10 flex flex-col gap-1">
+                        ${discount > 0 ? `<span class="bg-red-500 text-white text-xs px-2 py-1 rounded font-bold">-${discount}%</span>` : ''}
+                        ${product.variantCount > 1 ? `<span class="bg-blue-500 text-white text-xs px-2 py-1 rounded font-bold">${product.variantCount} Colors</span>` : ''}
+                    </div>
+
+                    <div class="aspect-[4/5] bg-gray-100 overflow-hidden relative">
+                        <img src="${product.Thumbnail || 'https://via.placeholder.com/300'}" 
+                             class="w-full h-full object-cover transition duration-500 group-hover:scale-105 ${isOutOfStock ? 'opacity-50 grayscale' : ''}" loading="lazy">
+                        ${isOutOfStock ? `<div class="absolute inset-0 flex items-center justify-center bg-black/10 font-bold text-gray-600 bg-white/80 rotate-12 border-y-2 border-gray-400">SOLD OUT</div>` : ''}
+                    </div>
+
+                    <div class="p-3 flex flex-col flex-1">
+                        <div class="text-xs text-gray-500 mb-1">${product.Brand || product.Category}</div>
+                        <h3 class="font-bold text-gray-800 text-sm line-clamp-2 mb-2 flex-1">${product.Name}</h3>
+                        <div class="flex items-center gap-2 mt-auto">
+                            <span class="font-bold text-green-700 text-lg">${CONFIG.currency} ${discPrice}</span>
+                            ${discount > 0 ? `<span class="text-xs text-gray-400 line-through">${CONFIG.currency} ${price}</span>` : ''}
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        // --- MODAL & VARIANT SELECTION ---
+
+        function openProductModal(id) {
+            const product = allProducts.find(p => p.id === id);
+            if (!product) return;
+
+            // Default selection is the first variant
+            currentSelectedVariant = product.variants[0]; 
+
+            // Basic Info
+            document.getElementById('modalTitle').innerText = product.Name;
+            document.getElementById('modalBrand').innerText = product.Brand || product.Category;
+            document.getElementById('modalDesc').innerText = product.Description || "No description available.";
+            
+            // Price Logic
+            const price = product.Price || 0;
+            const discPrice = product['Discounted Price'] || price;
+            document.getElementById('modalPrice').innerText = `${CONFIG.currency} ${discPrice}`;
+            
+            const oldPriceEl = document.getElementById('modalOldPrice');
+            const discEl = document.getElementById('modalDiscount');
+            if(price > discPrice) {
+                oldPriceEl.innerText = `${CONFIG.currency} ${price}`;
+                oldPriceEl.classList.remove('hidden');
+                discEl.innerText = `${Math.round(((price-discPrice)/price)*100)}% OFF`;
+                discEl.classList.remove('hidden');
+            } else {
+                oldPriceEl.classList.add('hidden');
+                discEl.classList.add('hidden');
+            }
+
+            // Image Setup
+            document.getElementById('modalImg').src = currentSelectedVariant.image || product.Thumbnail;
+
+            // Variant Selection Logic (കളർ ബട്ടണുകൾ)
+            const variantSection = document.getElementById('variantSection');
+            const variantContainer = document.getElementById('variantContainer');
+            
+            if (product.variants.length > 1) {
+                variantSection.classList.remove('hidden');
+                variantContainer.innerHTML = product.variants.map((v, index) => `
+                    <button onclick="selectVariant(${id}, ${index})" 
+                        class="color-btn px-3 py-1 bg-gray-100 rounded text-sm hover:bg-gray-200 ${index === 0 ? 'selected ring-2 ring-green-500 bg-green-50' : ''}">
+                        ${v.color}
+                    </button>
+                `).join('');
+                document.getElementById('selectedColorName').innerText = `Selected: ${currentSelectedVariant.color}`;
+            } else {
+                variantSection.classList.add('hidden');
+            }
+
+            // Add to Cart Button Logic
+            updateAddToCartButton(currentSelectedVariant);
+
+            document.getElementById('productModal').classList.remove('hidden');
+        }
+
+        // കളർ സെലക്ട് ചെയ്യുമ്പോൾ പ്രവർത്തിക്കുന്നത്
+        window.selectVariant = function(productId, variantIndex) {
+            const product = allProducts.find(p => p.id === productId);
+            const variant = product.variants[variantIndex];
+            currentSelectedVariant = variant; // Store currently selected variant
+
+            // Update Image
+            if(variant.image) {
+                document.getElementById('modalImg').src = variant.image;
+            }
+
+            // Update Selected Text
+            document.getElementById('selectedColorName').innerText = `Selected: ${variant.color}`;
+
+            // Update Button Styles
+            const buttons = document.querySelectorAll('.color-btn');
+            buttons.forEach((btn, idx) => {
+                if(idx === variantIndex) {
+                    btn.classList.add('selected', 'ring-2', 'ring-green-500', 'bg-green-50');
+                } else {
+                    btn.classList.remove('selected', 'ring-2', 'ring-green-500', 'bg-green-50');
+                }
+            });
+
+            updateAddToCartButton(variant);
+        };
+
+        function updateAddToCartButton(variant) {
+            const btn = document.getElementById('modalAddToCart');
+            if (variant.stock <= 0) {
+                btn.innerText = "Out of Stock";
+                btn.disabled = true;
+                btn.className = "w-full bg-gray-300 text-gray-500 py-3.5 rounded-xl font-bold cursor-not-allowed";
+            } else {
+                btn.innerText = "Add to Cart";
+                btn.disabled = false;
+                btn.className = "w-full bg-green-600 hover:bg-green-700 text-white py-3.5 rounded-xl font-bold transition shadow-lg shadow-green-200";
+                
+                // Click event needs to capture the CURRENT variant at the moment of clicking
+                btn.onclick = () => {
+                    addToCartWithVariant(variant);
+                    closeModal();
+                };
+            }
+        }
+
+        // --- CART LOGIC UPDATED FOR VARIANTS ---
+
+        function addToCartWithVariant(variant) {
+            // Find the main product name associated with this variant (requires a bit of reverse lookup or context)
+            // Since we are inside modal, we can get title
+            const title = document.getElementById('modalTitle').innerText;
+            const priceText = document.getElementById('modalPrice').innerText;
+            const price = parseFloat(priceText.replace(/[^0-9.]/g, ''));
+            
+            // Create a unique ID for cart item (Product + Color)
+            const uniqueId = title + '-' + variant.color;
+
+            const existingItem = cart.find(item => item.uniqueId === uniqueId);
+
+            if (existingItem) {
+                existingItem.qty++;
+            } else {
+                cart.push({
+                    uniqueId: uniqueId,
+                    Name: title,
+                    Price: price, // Using discounted price
+                    Color: variant.color,
+                    Thumbnail: variant.image,
+                    qty: 1
+                });
+            }
+            saveCart();
+            
+            // Toast
+            const btn = document.getElementById('modalAddToCart');
+            const original = btn.innerText;
+            btn.innerText = "Added ✔";
+            setTimeout(() => btn.innerText = original, 1000);
+        }
+
+        function saveCart() {
+            localStorage.setItem('myCart', JSON.stringify(cart));
+            updateCartCount();
+        }
+
+        function updateCartCount() {
+            const count = cart.reduce((sum, i) => sum + i.qty, 0);
+            const badge = document.getElementById('cartCount');
+            if(count > 0) { badge.innerText = count; badge.classList.remove('hidden'); } 
+            else { badge.classList.add('hidden'); }
+        }
+
+        function renderCart() {
+            const container = document.getElementById('cartItemsContainer');
+            if(cart.length === 0) {
+                container.innerHTML = `<div class="text-center py-10 text-gray-400">Cart is empty</div>`;
+                document.getElementById('cartTotal').innerText = `${CONFIG.currency} 0`;
+                return;
+            }
+
+            let total = 0;
+            container.innerHTML = cart.map(item => {
+                const sub = item.Price * item.qty;
+                total += sub;
+                return `
+                <div class="flex gap-3 bg-gray-50 p-2 rounded-lg">
+                    <img src="${item.Thumbnail}" class="w-16 h-16 object-cover rounded bg-white">
+                    <div class="flex-1">
+                        <div class="flex justify-between">
+                            <h4 class="font-bold text-sm line-clamp-1">${item.Name}</h4>
+                            <button onclick="removeFromCart('${item.uniqueId}')" class="text-gray-400 hover:text-red-500"><i class="fas fa-trash"></i></button>
+                        </div>
+                        <div class="text-xs text-green-600 font-bold mb-1">Color: ${item.Color}</div>
+                        <div class="flex justify-between items-center mt-1">
+                            <span class="font-bold text-gray-700">${CONFIG.currency} ${item.Price}</span>
+                            <div class="flex items-center bg-white border rounded h-7">
+                                <button onclick="updateQty('${item.uniqueId}', -1)" class="px-2 text-gray-500">-</button>
+                                <span class="px-2 text-xs font-bold w-6 text-center">${item.qty}</span>
+                                <button onclick="updateQty('${item.uniqueId}', 1)" class="px-2 text-gray-500">+</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+            document.getElementById('cartTotal').innerText = `${CONFIG.currency} ${total}`;
+        }
+
+        function updateQty(uniqueId, change) {
+            const item = cart.find(i => i.uniqueId === uniqueId);
+            if(item) {
+                item.qty += change;
+                if(item.qty <= 0) removeFromCart(uniqueId);
+                else saveCart();
+                renderCart();
+            }
+        }
+
+        function removeFromCart(uniqueId) {
+            cart = cart.filter(i => i.uniqueId !== uniqueId);
+            saveCart();
+            renderCart();
+        }
+
+        function checkoutWhatsApp() {
+            if(cart.length === 0) return;
+            let text = `*New Order Request* 🛍️\n----------------------\n`;
+            let total = 0;
+            cart.forEach((item, i) => {
+                const sub = item.Price * item.qty;
+                total += sub;
+                text += `${i+1}. ${item.Name} (${item.Color})\n   ${item.qty} x ${item.Price} = ${sub}\n`;
+            });
+            text += `----------------------\n*Total: ${CONFIG.currency} ${total}*\n----------------------`;
+            window.open(`https://wa.me/${CONFIG.whatsappNumber}?text=${encodeURIComponent(text)}`, '_blank');
+        }
+
+        function toggleCart() {
+            const modal = document.getElementById('cartModal');
+            if(modal.classList.contains('hidden')) { renderCart(); modal.classList.remove('hidden'); } 
+            else { modal.classList.add('hidden'); }
+        }
+
+        function closeModal() { document.getElementById('productModal').classList.add('hidden'); }
+        function filterCategory(cat) { currentCategory = cat; applyFilters(); }
+        function applyFilters() {
+            const search = (document.getElementById('searchInput').value || document.getElementById('mobileSearchInput').value).toLowerCase();
+            let filtered = allProducts;
+            if(currentCategory !== 'All') filtered = filtered.filter(p => p.Category === currentCategory);
+            if(search) filtered = filtered.filter(p => p.Name.toLowerCase().includes(search));
+            renderProducts(filtered);
+            document.getElementById('mainTitle').innerText = search ? "Search Results" : (currentCategory === 'All' ? 'All Products' : currentCategory);
+        }
+        function renderFeatured() { /* Optional: duplicate render logic for featured if needed */ }
+
+    </script>
+</body>
+</html>
+
+
